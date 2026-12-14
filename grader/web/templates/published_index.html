@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Published grades{% endblock %}
+{% block content %}
+<h1>Published grades</h1>
+{% if not batches %}<p class="empty">Nothing published yet. Grades appear here after you approve a batch and publish it.</p>{% endif %}
+<ul class="question-list">
+  {% for b in batches %}
+  <li class="question-row">
+    <div class="q-main">
+      <h2><a href="/batches/{{ b.id }}/published">Question {{ b.question_id }}</a></h2>
+      <p class="meta">{{ b.answers }} scores, graded {{ b.created_at[:16]|replace('T', ' ') }} UTC</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

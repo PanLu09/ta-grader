@@ -1,0 +1,18 @@
+{
+  "question_id": "1.1",
+  "max_score": 5,
+  "attempt_credit": 1.5,
+  "status": "approved by the TA on 2026-12-06; drafted by Claude Opus 5.5 from the instructor answer; calibration removed a third point that was not in the instructor answer; attempt credit 1.5 set by the TA on 2026-12-06",
+  "points": [
+    {
+      "id": "P1",
+      "points": 2.5,
+      "criterion": "States that a prototype simulates or models the behaviour of the desired software product (shows how the final product will work)."
+    },
+    {
+      "id": "P2",
+      "points": 2.5,
+      "criterion": "Indicates that it covers only a portion of the product: a partial, small-scale or quick version rather than the full program."
+    }
+  ]
+}

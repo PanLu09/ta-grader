@@ -1,0 +1,96 @@
+{# The full answer card: the one-per-page view and the dialog opened from a pile use the same card.
+   return_to: the pile page to come back to after an action taken in the dialog. #}
+{% macro sheet(it, return_to="") %}
+{% set locked = it.busy_since is not none %}
+<article class="sheet{% if it.decision %} decided{% endif %}{% if locked %} locked{% endif %}" id="a-{{ it.answer_id }}"{% if locked %} aria-busy="true"{% endif %}>
+  {% if locked %}
+  <p class="lock-banner" role="status"><span class="spinner" aria-hidden="true"></span>{% if it.busy_precedent %}Being graded again with precedent #{{ it.busy_precedent }}.{% else %}Being graded again.{% endif %} This answer is locked until it finishes.</p>
+  {% endif %}
+  <header class="sheet-head">
+    <h2>Answer {{ it.answer_id }}</h2>
+    {% if it.reasons %}
+    <ul class="reasons">{% for r in it.reasons %}<li>{{ flag_label.get(r, r) }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p class="total"><strong>{{ score(it.shown_total) }}</strong> of {{ score(question.max_score) }}</p>
+  </header>
+  {% if it.screen and it.status == "screened" %}
+  <div class="screen-box" role="note">
+    <p><strong>Not graded automatically.</strong>
+      {% if it.screen.by == "pattern" %}The answer matches the rule "{{ it.screen.rule }}".{% elif it.screen.by == "model" %}The screening check found text addressed to the grader.{% else %}The screening check could not run ({{ it.screen.rule }}), so the answer was held back.{% endif %}
+      {% if it.screen.quote %}It is marked in red below.{% endif %}</p>
+    <p>Grade it yourself with "Change score". If it is not an instruction to the grader, clear the flag and the grader grades it.</p>
+  </div>
+  {% endif %}
+  <div class="sheet-body">
+    <div class="paper"><p class="answer">{{ it.highlighted }}</p></div>
+    <div class="notes">
+      {% if it.group.description %}<p class="group">Group: {{ it.group.description }}</p>{% endif %}
+      <ol class="points">
+        {% for p in rubric %}
+        {% set found = it.shown_items|selectattr("point_id", "equalto", p.point_id)|list %}
+        {% set gi = found[0] if found else {} %}
+        <li>
+          <span class="pid">{{ p.point_id }}</span>
+          <span class="award">{{ score(gi.awarded) }} / {{ score(p.points) }}{% if gi.precedent_id %} <a class="prec-tag" href="#precedent-{{ gi.precedent_id }}">follows precedent #{{ gi.precedent_id }}</a>{% endif %}</span>
+          <p class="why">{{ gi.rationale or "Not graded" }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+      {% if it.floor_applied %}<p class="note">Attempt credit applied: the answer is on topic but earned less than {{ score(question.attempt_credit) }}.</p>{% endif %}
+      {% if "rechecked" in it.flags %}<p class="note">Score changed after a re-check against its group.</p>{% endif %}
+      {% if it.check and not locked %}
+      {% if it.check.error %}<p class="note warn">Grading again failed ({{ it.check.error }}); the earlier score is kept.</p>
+      {% elif it.check.precedent_id and it.check.changed %}<p class="note warn">Precedent #{{ it.check.precedent_id }} was applied to {{ it.check.applied|join(", ") }} and changed this score from {{ score(it.check.from) }} to {{ score(it.check.to) }}. Confirm it or change it.</p>
+      {% elif it.check.precedent_id and it.check.applied %}<p class="note">Precedent #{{ it.check.precedent_id }} was applied to {{ it.check.applied|join(", ") }}; the total stays {{ score(it.check.to) }}.</p>
+      {% elif it.check.precedent_id %}<p class="note">Checked against precedent #{{ it.check.precedent_id }}: the grader found it does not apply to this answer, so the score stays {{ score(it.check.to) }}.</p>
+      {% else %}<p class="note">Graded again: {{ score(it.check.from) }} before, {{ score(it.check.to) }} now.</p>{% endif %}
+      {% endif %}
+      {% if it.trail %}
+      <details class="trail"><summary>How this score was checked</summary>
+        <ul>{% for line in it.trail %}<li>{{ line }}</li>{% endfor %}</ul>
+      </details>
+      {% endif %}
+      {% if it.withheld %}<p class="note warn">The grader's feedback copied "{{ it.withheld.copied }}" from the reference answer, so no feedback will be shown to the student.</p>{% endif %}
+      {% if it.feedback %}<p class="feedback"><span>Feedback to the student</span>{{ it.feedback }}</p>{% endif %}
+    </div>
+  </div>
+  <footer class="sheet-actions">
+    {% if it.decision %}<p class="decision {{ it.decision }}">{{ decision_label[it.decision] }}{% if it.reason %}: {{ it.reason }}{% endif %}</p>{% endif %}
+    <form method="post" action="/batches/{{ batch.id }}/answers/{{ it.answer_id }}/approve">
+      {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+      <button class="btn approve"{% if locked %} disabled{% endif %}>Approve {{ score(it.draft_total) }}</button>
+    </form>
+    {% if locked %}
+    <button class="btn" disabled>Change score</button>
+    {% else %}
+    <details class="change">
+      <summary class="btn">Change score</summary>
+      <form method="post" action="/batches/{{ batch.id }}/answers/{{ it.answer_id }}/change" class="change-form">
+        {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+        <div class="change-points">
+          {% for p in rubric %}
+          {% set found = it.shown_items|selectattr("point_id", "equalto", p.point_id)|list %}
+          {% set gi = found[0] if found else {} %}
+          <label>{{ p.point_id }}<input type="number" name="award_{{ p.point_id }}" min="0" max="{{ p.points }}" step="0.25" value="{{ gi.awarded or 0 }}" required><span>of {{ score(p.points) }}</span></label>
+          {% endfor %}
+        </div>
+        <label class="reason">Reason (optional)<textarea name="reason" rows="2" minlength="5" aria-describedby="why-{{ it.answer_id }}"></textarea></label>
+        <p class="hint" id="why-{{ it.answer_id }}">A reason is saved as a precedent. The grader applies it right away to similar answers in this group, and to later grading of this question, so you do not have to correct the same thing again. Without a reason, only this answer changes.</p>
+        <button class="btn approve">Save changed score</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if it.status == "screened" %}
+    <form method="post" action="/batches/{{ batch.id }}/answers/{{ it.answer_id }}/clear-screening" data-once>
+      {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+      <button class="btn quiet"{% if locked %} disabled{% endif %}>Not an instruction: grade it</button>
+    </form>
+    {% else %}
+    <form method="post" action="/batches/{{ batch.id }}/answers/{{ it.answer_id }}/regrade" data-once>
+      {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+      <button class="btn quiet"{% if locked %} disabled{% endif %}>Grade again</button>
+    </form>
+    {% endif %}
+  </footer>
+</article>
+{% endmacro %}

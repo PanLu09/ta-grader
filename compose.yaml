@@ -1,0 +1,22 @@
+# Local deployment: `docker compose up --build`, then open http://127.0.0.1:8000.
+#
+# Persistence: the two SQLite files (grades, precedents and the audit log in grader.db; paused LangGraph
+# batches in checkpoints.db) live on the host in ./var, mounted at /data. `docker compose down`, a rebuilt
+# image or a new container keeps them. One process writes them at a time: stop a locally started
+# `python -m grader.web` that uses ./var before starting the container.
+services:
+  grader:
+    build: .
+    image: ta-grader:local
+    env_file: .env                     # API keys and model names; not copied into the image
+    environment:
+      # The OpenAI-compatible endpoint (e.g. a local proxy) runs on the host and listens on 127.0.0.1 only; Docker Desktop forwards
+      # host.docker.internal to the host's loopback, so the proxy needs no wider binding.
+      LLM_PROXY_BASE_URL: http://host.docker.internal:8317/v1
+      GRADER_DATA_DIR: /data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # the same name on Linux hosts
+    ports:
+      - "127.0.0.1:${GRADER_HOST_PORT:-8000}:8000"   # reachable from this machine only
+    volumes:
+      - ${GRADER_DATA:-./var}:/data

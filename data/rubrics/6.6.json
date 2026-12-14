@@ -1,0 +1,28 @@
+{
+  "question_id": "6.6",
+  "max_score": 5,
+  "attempt_credit": 1.5,
+  "status": "approved by the TA on 2026-12-06; drafted by Claude Opus 5.5 from the instructor answer; attempt credit 1.5 set by the TA on 2026-12-06",
+  "points": [
+    {
+      "id": "P1",
+      "points": 1.25,
+      "criterion": "Names a non-constant pointer to non-constant data."
+    },
+    {
+      "id": "P2",
+      "points": 1.25,
+      "criterion": "Names a non-constant pointer to constant data."
+    },
+    {
+      "id": "P3",
+      "points": 1.25,
+      "criterion": "Names a constant pointer to non-constant data."
+    },
+    {
+      "id": "P4",
+      "points": 1.25,
+      "criterion": "Names a constant pointer to constant data."
+    }
+  ]
+}

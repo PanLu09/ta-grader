@@ -1,0 +1,26 @@
+[
+  {
+    "id": "1.1",
+    "text": "What is the role of a prototype program in problem solving?",
+    "reference_answer": "To simulate the behaviour of portions of the desired software product.",
+    "max_score": 5.0
+  },
+  {
+    "id": "6.6",
+    "text": "What are the different ways to pass a pointer to a function?",
+    "reference_answer": "There are four ways: nonconstant pointer to constant data, nonconstant pointer to nonconstant data, constant pointer to constant data, constant pointer to nonconstant data.",
+    "max_score": 5.0
+  },
+  {
+    "id": "8.7",
+    "text": "What operations would you need to perform to find a given element on a stack?",
+    "reference_answer": "Pop all the elements and store them on another stack until the element is found, then push back all the elements on the original stack.",
+    "max_score": 5.0
+  },
+  {
+    "id": "9.3",
+    "text": "How can you implement a queue with an array?",
+    "reference_answer": "Use a circular array. Keep the rear of the queue toward the end of the array, and the front toward the beginning, and allow the rear pointer to wrap around.",
+    "max_score": 5.0
+  }
+]

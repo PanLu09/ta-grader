@@ -1,0 +1,18 @@
+{
+  "source_url": "http://web.eecs.umich.edu/~mihalcea/downloads/ShortAnswerGrading_v2.0.zip",
+  "sha256": "5abee7ee804a2c5ae802b226230fb14c5bdb894f0f33bab6e20b4e7f1ed89247",
+  "selected_questions": [
+    "1.1",
+    "6.6",
+    "8.7",
+    "9.3"
+  ],
+  "answers_per_question": {
+    "1.1": 29,
+    "6.6": 26,
+    "8.7": 27,
+    "9.3": 27
+  },
+  "total_answers": 109,
+  "normalization": "<br> tags in answer text replaced by newlines; no other changes"
+}

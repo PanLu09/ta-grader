@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Grading {{ question.id }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/">Questions</a></p>
+<h1><span class="qid">{{ question.id }}</span> {{ question.text }}</h1>
+{% if batch.status == "failed" %}
+<p class="notice err">Grading stopped{% if progress.error %}: {{ progress.error.rstrip('.') }}{% endif %}. Start it again from the question list: the button grades the answers that are not in a batch.</p>
+{% else %}
+<section class="progress" data-progress-url="/batches/{{ batch.id }}/progress.json" data-total="{{ progress.total or 0 }}">
+  <p class="status-line"><span class="spinner" aria-hidden="true"></span><span class="count" aria-live="polite">Checking all {{ progress.total or "" }} answers for instructions to the grader</span><span class="elapsed"></span></p>
+  <div class="bar indeterminate" role="progressbar" aria-label="Grading progress"><span></span></div>
+  <ol class="stages">
+    <li data-stage="screen" class="current">Check the answers for instructions to the grader</li>
+    <li data-stage="plan">Group the answers by approach</li>
+    <li data-stage="grade">Grade each answer on its own</li>
+    <li data-stage="recheck">Re-check scores that disagree with their group</li>
+    <li data-stage="sort">Sort the answers for your review</li>
+  </ol>
+  <p class="hint">This page updates by itself and opens the review when grading is done.</p>
+</section>
+{% endif %}
+{% endblock %}

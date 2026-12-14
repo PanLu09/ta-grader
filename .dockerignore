@@ -1,0 +1,7 @@
+# Allow list: only what the image needs. .env, the databases in var/, tests and caches stay out.
+*
+!pyproject.toml
+!uv.lock
+!grader/
+!data/
+**/__pycache__

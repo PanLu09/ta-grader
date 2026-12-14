@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Add a question{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/">Questions</a></p>
+<h1>Add a question</h1>
+<p class="lede">The grader follows your rubric exactly, so write each point as what an answer must say to earn it.</p>
+<form method="post" action="/questions" enctype="multipart/form-data" class="form">
+  <fieldset>
+    <legend>Question</legend>
+    <label>Question ID<input name="question_id" value="{{ form.question_id or '' }}" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,31}" placeholder="lab3.q2"></label>
+    <label>Question<textarea name="text" rows="2" required>{{ form.text or '' }}</textarea></label>
+    <label>Reference answer<textarea name="reference_answer" rows="3" required>{{ form.reference_answer or '' }}</textarea></label>
+    <div class="row">
+      <label>Maximum score<input name="max_score" type="number" min="0.25" step="0.25" value="{{ form.max_score or 5 }}" required></label>
+      <label>Attempt credit<input name="attempt_credit" type="number" min="0" step="0.25" value="{{ form.attempt_credit or 0 }}">
+        <span class="hint">Given to an on-topic answer that earns less than this. 0 turns it off.</span></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Rubric</legend>
+    <ol class="point-list" data-points>
+      {% for p in points %}
+      <li class="point-row">
+        <span class="pnum">P{{ loop.index }}</span>
+        <label class="grow">What earns the points<input name="point_criterion" value="{{ p.criterion }}"></label>
+        <label class="narrow">Points<input name="point_points" type="number" min="0.25" step="0.25" value="{{ p.points }}"></label>
+        <button type="button" class="btn quiet" data-remove-point>Remove</button>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="sum" data-sum aria-live="polite"></p>
+    <button type="button" class="btn" data-add-point>Add a point</button>
+  </fieldset>
+  <fieldset>
+    <legend>Student answers</legend>
+    <label>Paste one answer per line<textarea name="answers_text" rows="6">{{ form.answers_text or '' }}</textarea></label>
+    <label>Or upload a CSV file with a column named answer<input name="answers_file" type="file" accept=".csv,text/csv"></label>
+  </fieldset>
+  <button class="btn primary">Save question</button>
+</form>
+{% endblock %}

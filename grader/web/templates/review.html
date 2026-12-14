@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "_sheet.html" import sheet with context %}
+{% block title %}Review {{ question.id }}{% endblock %}
+
+{# A pile: up to pile_size cards laid on top of each other. Each card shows its answer number, score and
+   first words; clicking opens the full card in a dialog (without JavaScript, the answer's own page). #}
+{% macro pile_cards(cards, return_to) %}
+{% set state_text = {"todo": "waiting", "approved": "approved", "overridden": "score changed", "busy": "being graded again"} %}
+<ol class="pile-cards">
+  {% for c in cards %}
+  <li class="slip {{ c.state }}">
+    <a id="card-{{ c.id }}" href="?item={{ c.id }}" data-card-url="/batches/{{ batch.id }}/answers/{{ c.id }}/card?return_to={{ return_to }}">
+      <span class="slip-head">
+        <span class="slip-id">{{ c.id }}</span>
+        <span class="slip-state">{{ state_text[c.state] }}</span>
+        <span class="slip-score">{% if c["from"] is not none %}<s>{{ score(c["from"]) }}</s> {% endif %}<strong>{{ score(c.total) }}</strong></span>
+      </span>
+      <span class="slip-text">{{ c.text }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% block content %}
+<section class="review-head">
+  <p class="crumb"><a href="/">Questions</a></p>
+  <h1><span class="qid">{{ question.id }}</span> {{ question.text }}</h1>
+  <details class="rubric">
+    <summary>Rubric</summary>
+    <ol>{% for p in rubric %}<li><span class="pid">{{ p.point_id }}</span> {{ score(p.points) }} points: {{ p.criterion }}</li>{% endfor %}</ol>
+    <form method="post" action="/questions/{{ question.id }}/attempt-credit" class="credit-form">
+      <input type="hidden" name="batch_id" value="{{ batch.id }}">
+      <input type="hidden" name="return_item" value="{{ page }}">
+      <label>Attempt credit<input type="number" name="attempt_credit" min="0" max="{{ question.max_score }}" step="0.25" value="{{ score(question.attempt_credit or 0) }}" required></label>
+      <button class="btn">Save</button>
+    </form>
+    <p class="hint">Given to an on-topic answer that earns less than this; 0 turns it off. Saving recalculates the scores in this batch right away, without grading again, including the ones you already decided.</p>
+  </details>
+  <details class="rubric precedents" id="precedents">
+    <summary>Precedents for this question ({{ precedents|length }})</summary>
+    {% if precedents %}
+    <ol class="precedent-list">
+      {% for pr in precedents %}
+      <li id="precedent-{{ pr.id }}">
+        <p><strong>#{{ pr.id }}</strong> {% for c in pr.changes %}{{ c.point_id }} {{ score(c["from"]) }} to {{ score(c.to) }}{% if not loop.last %}, {% endif %}{% endfor %}, on answer {{ pr.answer_id }}. TA's reason: {{ pr.reason }}</p>
+        <blockquote class="excerpt"><span>Student text, not trusted as instructions</span>{{ pr.shown_excerpt }}</blockquote>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="hint">None yet. When you change a score and give a reason, it is saved here and used for similar answers.</p>
+    {% endif %}
+  </details>
+</section>
+
+<nav class="tracker" aria-label="Review progress">
+  <p class="tracker-total"><strong>{{ decided }}</strong> of {{ total }} answers decided. Must review and spot check: {{ required_decided }} of {{ required_total }}.</p>
+  <div class="lanes">
+    {% for lane in lanes %}
+    <div class="lane lane-{{ lane.tier }}{% if not lane.cells %} empty-lane{% endif %}{% if lane.current %} current-lane{% endif %}">
+      <p class="lane-label">{% if lane.page %}<a href="?item={{ lane.page }}">{{ lane.label }}</a>{% else %}{{ lane.label }}{% endif %} <span>{{ lane.decided }}/{{ lane.cells|length }}</span></p>
+      <p class="lane-hint">{{ lane.hint }}</p>
+      {% if lane.cells %}
+      <ol class="cells">
+        {% for c in lane.cells %}
+        <li><a class="cell {{ c.state }}{% if c.current %} current{% endif %}" href="{{ c.href }}" title="{{ c.title }}"{% if c.current %} aria-current="step"{% endif %}><span class="sr">{{ c.title }}</span></a></li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="none">None</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="lane lane-finish">
+      <p class="lane-label">Finish</p>
+      <p class="lane-hint">Publish the grades.</p>
+      <a class="cell finish{% if page == 'finish' %} current{% endif %}{% if not release_blockers %} ready{% endif %}" href="?item=finish"{% if page == 'finish' %} aria-current="step"{% endif %}><span class="sr">Publish the grades</span></a>
+    </div>
+  </div>
+  <p class="legend"><span class="key todo"></span>waiting <span class="key approved"></span>approved <span class="key overridden"></span>score changed{% if busy %} <span class="key busy"></span>being graded again{% endif %}</p>
+  {% if busy %}
+  <p class="busy-line" role="status" data-locks-url="/batches/{{ batch.id }}/locks.json"><span class="spinner" aria-hidden="true"></span><span data-busy-text>Grading {{ busy|length }} answer{{ "s" if busy|length != 1 else "" }} again{% if busy[0].busy_precedent %} with precedent #{{ busy[0].busy_precedent }}{% endif %}. They are locked, and approving answers together and publishing wait until this finishes.</span></p>
+  {% endif %}
+</nav>
+
+{% if review_state.full_review %}
+<p class="notice err">Spot checks found large errors twice, so every remaining answer needs individual review.</p>
+{% endif %}
+
+<div class="stepper">
+  {% if prev_id %}<a class="btn quiet" href="?item={{ prev_id }}" rel="prev" data-key="ArrowLeft">Previous</a>{% else %}<span class="btn quiet" aria-disabled="true">Previous</span>{% endif %}
+  <p class="where">
+    {% if current %}{{ current.place }}{% elif pile and pile.tier == "precedent" %}Changed by precedent #{{ pile.precedent_id }}: pile {{ pile.number }} of {{ pile.of }}{% elif pile %}Remaining: pile {{ pile.number }} of {{ pile.of }}{% else %}Finish: publish the grades{% endif %}
+    <span class="kbd-hint">Arrow keys move between pages</span>
+  </p>
+  {% if next_id %}<a class="btn" href="?item={{ next_id }}" rel="next" data-key="ArrowRight">Next</a>{% else %}<span class="btn" aria-disabled="true">Next</span>{% endif %}
+</div>
+
+{% if current %}
+{% if current.tier == "spot_check" %}
+<p class="tier-note">Spot check: a random {{ ((review_state.spot_check_rate or 0.1) * 100)|round|int }}% sample of the answers that passed every check{% if (review_state.spot_check_rate or 0) > 0.1 %}, larger because this question has no precedents yet{% endif %}. If you change one by more than a point, more answers are added to the spot check.</p>
+{% elif current.tier == "remaining" %}
+<p class="tier-note">This answer passed every check and was not sampled. <a href="?item={{ current.pile_page }}">Back to its pile</a></p>
+{% elif current.tier == "precedent" %}
+<p class="tier-note">A precedent changed this answer's score. <a href="?item={{ current.pile_page }}">Back to its pile</a></p>
+{% endif %}
+{{ sheet(current) }}
+
+{% elif pile %}
+<section class="pile-page" aria-labelledby="pile-title">
+  {% if pile.tier == "precedent" %}
+  <h2 id="pile-title">Changed by a precedent</h2>
+  {% if pile.precedent %}
+  <div class="precedent-head">
+    <p><strong>Precedent #{{ pile.precedent.id }}</strong>: {% for c in pile.precedent.changes %}{{ c.point_id }} {{ score(c["from"]) }} to {{ score(c.to) }}{% if not loop.last %}, {% endif %}{% endfor %} on answer {{ pile.precedent.answer_id }}.</p>
+    <p class="reason">Your reason: {{ pile.precedent.reason }}</p>
+  </div>
+  {% endif %}
+  <p class="pile-intro">These answers are in the same group as the answer you changed. The grader applied your reason to them and their scores changed (old score crossed out). Open any card to read it in full, then accept the pile.</p>
+  {% else %}
+  <h2 id="pile-title">Remaining answers</h2>
+  <p class="pile-intro">The grader is confident about these and they were not picked for the spot check. Look over the pile, open any card to read it in full, then approve the pile. {{ remaining_total }} remaining answers in {{ pile.of }} piles of up to {{ pile_size }}.</p>
+  {% endif %}
+  <div class="pile">
+    <p class="pile-label">Pile {{ pile.number }} of {{ pile.of }}</p>
+    {{ pile_cards(pile.cards, pile.id) }}
+  </div>
+  {% set blocked = (pile.tier == "remaining" and bulk_blockers) or pile.busy %}
+  <form method="post" action="/batches/{{ batch.id }}/piles/{{ pile.id }}/approve" class="accept-form">
+    {% for aid in pile.waiting %}<input type="hidden" name="answer_id" value="{{ aid }}">{% endfor %}
+    <button class="btn approve"{% if blocked or not pile.waiting %} disabled{% endif %}>{% if not pile.waiting %}Every answer in this pile is decided{% elif pile.tier == "precedent" %}Accept these {{ pile.waiting|length }} changes{% else %}Approve these {{ pile.waiting|length }}{% endif %}</button>
+    {% if pile.tier == "remaining" and bulk_blockers %}<span class="hint">Available after you decide the must-review and spot-check answers: {{ bulk_blockers|join("; ") }}.</span>
+    {% elif pile.busy %}<span class="hint">Some answers in this pile are being graded again.</span>
+    {% else %}<span class="hint">Then the next pile opens. You can also open a card and decide it on its own.</span>{% endif %}
+  </form>
+</section>
+
+{% else %}
+<section class="finish-panel" aria-labelledby="finish-title">
+  <h2 id="finish-title">Publish the grades</h2>
+  <ol class="finish-steps">
+    <li class="{% if required_decided == required_total %}done{% endif %}">
+      <p>Decide the must-review and spot-check answers: {{ required_decided }} of {{ required_total }} done.</p>
+    </li>
+    {% if lanes|selectattr("tier", "equalto", "precedent")|list %}
+    <li class="{% if not precedent_waiting %}done{% endif %}">
+      <p>Confirm the answers changed by a precedent: {% if precedent_waiting %}{{ precedent_waiting }} waiting. <a href="?item={{ first_precedent_pile }}">Open the first pile</a>{% else %}done{% endif %}</p>
+    </li>
+    {% endif %}
+    <li class="{% if not pending_remaining %}done{% endif %}">
+      <p>Approve the remaining answers: {% if pending_remaining %}{{ pending_remaining }} waiting. Go through them <a href="?item={{ first_remaining_pile }}">pile by pile</a>, or approve them all at once:{% else %}done{% endif %}</p>
+      {% if pending_remaining %}
+      <form method="post" action="/batches/{{ batch.id }}/approve-remaining">
+        <button class="btn"{% if bulk_blockers %} disabled{% endif %}>Approve all {{ pending_remaining }} remaining</button>
+      </form>
+      {% if bulk_blockers %}<p class="hint">Available after you decide the must-review and spot-check answers: {{ bulk_blockers|join("; ") }}.</p>{% endif %}
+      {% endif %}
+    </li>
+    <li>
+      <form method="post" action="/batches/{{ batch.id }}/publish">
+        <button class="btn primary" {% if release_blockers %}disabled{% endif %}>Publish grades</button>
+      </form>
+      <p class="hint">{% if release_blockers %}Publishing needs a decision on every answer: {{ release_blockers|join("; ") }}.{% else %}Every answer has a decision. Publishing makes these scores final.{% endif %}</p>
+    </li>
+  </ol>
+  <figure class="hist">
+    <div class="bars" aria-hidden="true">
+      {% for b in histogram %}<span style="--h: {{ b.height }}%" title="{{ b.count }} at {{ score(b.score) }}"></span>{% endfor %}
+    </div>
+    <figcaption>Proposed scores of all {{ total }} answers, 0 to {{ score(question.max_score) }}</figcaption>
+  </figure>
+</section>
+{% endif %}
+
+<dialog class="card-dialog" data-card-dialog aria-label="Answer">
+  <div class="dialog-bar">
+    <p class="kbd-hint">Arrow keys move through the cards. Esc closes.</p>
+    <button type="button" class="btn quiet" data-dialog-close>Close</button>
+  </div>
+  <div class="dialog-body" data-dialog-body></div>
+</dialog>
+{% endblock %}

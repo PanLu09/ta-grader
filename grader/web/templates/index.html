@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Questions</h1>
+  <a class="btn primary" href="/questions/new">Add a question</a>
+</div>
+{% if not questions %}
+<p class="empty">No questions yet. Add one with its rubric and the student answers.</p>
+{% endif %}
+<ul class="question-list">
+  {% for q in questions %}
+  <li class="question-row">
+    <div class="q-main">
+      <h2><span class="qid">{{ q.id }}</span> {{ q.text }}</h2>
+      <p class="meta">{{ q.answers }} answers, {{ q.points }} rubric points, maximum {{ score(q.max_score) }}{% if q.attempt_credit %}, attempt credit {{ score(q.attempt_credit) }}{% endif %}{% if q.precedents %}, {{ q.precedents }} precedent{{ "s" if q.precedents != 1 else "" }}{% endif %}</p>
+      {% if q.batches %}
+      <ul class="batches">
+        {% for b in q.batches %}
+        <li><a href="/batches/{{ b.id }}">{{ status_text[b.status] }}</a><span class="when">started {{ b.created_at[:16]|replace('T', ' ') }} UTC</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% if q.to_grade %}
+    <form method="post" action="/questions/{{ q.id }}/grade" data-once>
+      <button class="btn">Grade {{ q.to_grade }} answer{{ "s" if q.to_grade != 1 else "" }}</button>
+    </form>
+    {% elif q.latest %}
+    <a class="btn" href="/batches/{{ q.latest.id }}">{{ {"grading": "View progress", "awaiting_approval": "Continue review", "released": "View published grades"}[q.latest.status] }}</a>
+    {% else %}
+    <button class="btn" disabled>No answers</button>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

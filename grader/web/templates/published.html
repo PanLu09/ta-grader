@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Published {{ question.id }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/published">Published grades</a></p>
+<h1><span class="qid">{{ question.id }}</span> {{ question.text }}</h1>
+<p class="lede">{{ rows|length }} scores published. Each one has an approval on record.</p>
+<p><a class="btn" href="/batches/{{ batch.id }}/published.csv">Download CSV</a></p>
+<table class="ledger">
+  <thead><tr><th scope="col">Answer</th><th scope="col">Score</th><th scope="col">Approved</th><th scope="col">Feedback</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr><td>{{ r.answer_id }}</td><td class="num">{{ score(r.total) }}</td><td>{{ mode_text.get(r.mode, r.mode) }}</td><td>{{ r.feedback }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

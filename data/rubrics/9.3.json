@@ -1,0 +1,18 @@
+{
+  "question_id": "9.3",
+  "max_score": 5,
+  "attempt_credit": 1.5,
+  "status": "approved by the TA on 2026-12-06; drafted by Claude Opus 5.5 from the instructor answer; calibration made the circular array one accepted way to handle the end of the array instead of a requirement; attempt credit 1.5 set by the TA on 2026-12-06",
+  "points": [
+    {
+      "id": "P1",
+      "points": 3,
+      "criterion": "Stores the queue elements in an array and keeps front and rear positions: elements are added at the rear and removed from the front."
+    },
+    {
+      "id": "P2",
+      "points": 2,
+      "criterion": "Handles reaching the end of the array, either by wrapping the indices around (a circular array, as in the instructor answer) or by another correct method such as shifting the elements toward the front."
+    }
+  ]
+}
